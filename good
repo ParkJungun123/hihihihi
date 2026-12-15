@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>커피값 아껴서 부자 되기</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: #f5f6f8;
+    color: #1d2330;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 24px 16px 40px; }
+  h1 { font-size: 1.6rem; margin: 0 0 6px; }
+  .sub { color: #5b6475; margin: 0 0 20px; }
+  .panel {
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    margin-bottom: 16px;
+  }
+  .field { margin-bottom: 18px; }
+  .field:last-child { margin-bottom: 0; }
+  .field-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .field-name { font-weight: 600; }
+  .field-value { font-weight: 700; color: #2b5bd7; font-size: 1.05rem; }
+  .hint { font-size: 0.85rem; color: #6b7385; margin-top: 4px; }
+  input[type=range] { width: 100%; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+  .card .label { font-size: 0.9rem; color: #5b6475; }
+  .card .big { font-size: 1.3rem; font-weight: 700; margin-top: 6px; word-break: keep-all; }
+  .card .small { font-size: 0.85rem; color: #6b7385; margin-top: 4px; }
+  .card.accent { background: #2b5bd7; }
+  .card.accent .label, .card.accent .big, .card.accent .small { color: #fff; }
+  .card.accent .small { opacity: 0.85; }
+  .legend { display: flex; gap: 16px; font-size: 0.9rem; color: #5b6475; margin-bottom: 8px; flex-wrap: wrap; }
+  .legend span::before {
+    content: "";
+    display: inline-block;
+    width: 16px;
+    height: 3px;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  .lg-p::before { background: repeating-linear-gradient(90deg, #9aa3b5 0 6px, transparent 6px 11px); }
+  .lg-c::before { background: #2b5bd7; }
+  .chart-box { position: relative; }
+  #chart { width: 100%; height: auto; display: block; touch-action: pan-y; }
+  .tip {
+    position: absolute;
+    pointer-events: none;
+    background: #1d2330;
+    color: #fff;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    line-height: 1.6;
+    transform: translate(-50%, -110%);
+    white-space: nowrap;
+    display: none;
+  }
+  .notice { font-size: 0.85rem; color: #6b7385; line-height: 1.6; margin-top: 12px; }
+  @media (max-width: 640px) {
+    .cards { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>커피값 아껴서 부자 되기</h1>
+  <p class="sub">하루 아끼는 돈을 매달 모아 두면, 이자에 이자가 붙어서 얼마가 되는지 보여 줍니다.</p>
+
+  <div class="panel">
+    <div class="field">
+      <div class="field-head">
+        <span class="field-name">하루 아끼는 돈</span>
+        <span class="field-value" id="dailyVal">4,500원</span>
+      </div>
+      <input type="range" id="daily" min="1000" max="15000" step="500" value="4500">
+      <div class="hint" id="monthVal"></div>
+    </div>
+    <div class="field">
+      <div class="field-head">
+        <span class="field-name">연 수익률 (가정)</span>
+        <span class="field-value" id="rateVal">7.0%</span>
+      </div>
+      <input type="range" id="rate" min="0" max="20" step="0.5" value="7">
+      <div class="hint">0%로 두면 이자가 붙지 않아서 두 선이 겹칩니다.</div>
+    </div>
+    <div class="field">
+      <div class="field-head">
+        <span class="field-name">모으는 기간</span>
+        <span class="field-value" id="yearsVal">15년</span>
+      </div>
+      <input type="range" id="years" min="1" max="30" step="1" value="15">
+    </div>
+  </div>
+
+  <div class="cards">
+    <div class="card">
+      <div class="label">모은 원금</div>
+      <div class="big" id="pVal">-</div>
+      <div class="small" id="pSub"></div>
+    </div>
+    <div class="card accent">
+      <div class="label">복리 최종 금액</div>
+      <div class="big" id="cVal">-</div>
+      <div class="small" id="cSub"></div>
+    </div>
+    <div class="card">
+      <div class="label">공짜로 생긴 이자</div>
+      <div class="big" id="iVal">-</div>
+      <div class="small" id="iSub"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="legend">
+      <span class="lg-p">모은 원금 (점선)</span>
+      <span class="lg-c">복리 누적 금액 (실선)</span>
+    </div>
+    <div class="chart-box" id="chartBox">
+      <svg id="chart" viewBox="0 0 600 340" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="tip" id="tip"></div>
+    </div>
+    <div class="notice">
+      매달 30일 동안 같은 금액을 저축한다고 가정하고 매년 말 기준으로 계산합니다.
+      수익률은 설명을 위한 가정값이며, 실제 수익을 보장하지 않습니다.
+    </div>
+  </div>
+</div>
+
+<script>
+const W = 600, H = 340, PL = 70, PR = 14, PT = 14, PB = 36;
+const PW = W - PL - PR;
+const PH = H - PT - PB;
+const svg = document.getElementById('chart');
+const tip = document.getElementById('tip');
+const box = document.getElementById('chartBox');
+
+let rows = [];
+let years = 15;
+let maxY = 1;
+
+const fmtWon = n => Math.round(n).toLocaleString('ko-KR') + '원';
+const fmtMan = n => Math.round(n / 10000).toLocaleString('ko-KR') + '만 원';
+
+// 연차별 원금과 복리 누적액 계산
+function calc(daily, ratePct, years) {
+  const monthly = daily * 30;
+  const r = ratePct / 100 / 12;
+  const list = [];
+  for (let t = 0; t <= years; t++) {
+    const n = t * 12;
+    const principal = monthly * n;
+    const compound = r > 0 ? monthly * ((Math.pow(1 + r, n) - 1) / r) : monthly * n;
+    list.push({ year: t, principal: principal, compound: compound, interest: compound - principal });
+  }
+  return list;
+}
+
+function niceMax(v) {
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  return Math.ceil(v / p) * p;
+}
+
+const xOf = t => PL + (years === 0 ? 0 : (t / years) * PW);
+const yOf = v => PT + PH - (v / maxY) * PH;
+
+function draw() {
+  let s = '';
+
+  // 가로 눈금선과 금액 표시
+  for (let i = 0; i <= 4; i++) {
+    const v = (maxY * i) / 4;
+    const y = yOf(v);
+    s += `<line x1="${PL}" x2="${W - PR}" y1="${y}" y2="${y}" stroke="#e3e6ec"/>`;
+    s += `<text x="${PL - 8}" y="${y + 5}" text-anchor="end" font-size="14" fill="#6b7385">${Math.round(v / 10000).toLocaleString('ko-KR')}만</text>`;
+  }
+
+  // 아래쪽 연차 표시
+  const step = Math.max(1, Math.ceil(years / 6));
+  for (let t = 0; t <= years; t += step) {
+    s += `<text x="${xOf(t)}" y="${H - 10}" text-anchor="middle" font-size="14" fill="#6b7385">${t}년</text>`;
+  }
+
+  const cPts = rows.map(r => [xOf(r.year), yOf(r.compound)]);
+  const pPts = rows.map(r => [xOf(r.year), yOf(r.principal)]);
+  const base = PT + PH;
+
+  // 복리 누적 영역
+  const area = `M${cPts[0][0]},${base} ` + cPts.map(p => `L${p[0]},${p[1]}`).join(' ') + ` L${cPts[cPts.length - 1][0]},${base} Z`;
+  s += `<path d="${area}" fill="#2b5bd7" fill-opacity="0.12"/>`;
+
+  // 모은 원금 (점선)
+  s += `<polyline points="${pPts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#9aa3b5" stroke-width="2.5" stroke-dasharray="6 5"/>`;
+
+  // 복리 누적 금액 (실선)
+  s += `<polyline points="${cPts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#2b5bd7" stroke-width="3"/>`;
+
+  // 마우스가 올라간 연차 표시선
+  s += `<g id="marker"></g>`;
+  svg.innerHTML = s;
+}
+
+function showTip(clientX, clientY) {
+  const rect = svg.getBoundingClientRect();
+  const boxRect = box.getBoundingClientRect();
+  const sx = ((clientX - rect.left) * W) / rect.width;
+  let t = Math.round(((sx - PL) / PW) * years);
+  t = Math.max(0, Math.min(years, t));
+
+  const r = rows[t];
+  const x = xOf(t);
+  const yc = yOf(r.compound);
+  const yp = yOf(r.principal);
+
+  document.getElementById('marker').innerHTML =
+    `<line x1="${x}" x2="${x}" y1="${PT}" y2="${PT + PH}" stroke="#1d2330" stroke-dasharray="3 3"/>` +
+    `<circle cx="${x}" cy="${yc}" r="5" fill="#2b5bd7"/>` +
+    `<circle cx="${x}" cy="${yp}" r="5" fill="#9aa3b5"/>`;
+
+  tip.innerHTML =
+    `<b>${t}년차</b><br>모은 원금 ${fmtWon(r.principal)}<br>복리 누적 ${fmtWon(r.compound)}`;
+  tip.style.display = 'block';
+
+  const left = rect.left - boxRect.left + (x * rect.width) / W;
+  const top = rect.top - boxRect.top + (yc * rect.height) / H;
+  const half = tip.offsetWidth / 2;
+  const clampedLeft = Math.max(half, Math.min(boxRect.width - half, left));
+  tip.style.left = clampedLeft + 'px';
+  tip.style.top = top + 'px';
+}
+
+function hideTip() {
+  tip.style.display = 'none';
+  const marker = document.getElementById('marker');
+  if (marker) marker.innerHTML = '';
+}
+
+svg.addEventListener('pointermove', e => showTip(e.clientX, e.clientY));
+svg.addEventListener('pointerdown', e => showTip(e.clientX, e.clientY));
+svg.addEventListener('pointerleave', hideTip);
+
+function render() {
+  const daily = Number(document.getElementById('daily').value);
+  const rate = Number(document.getElementById('rate').value);
+  years = Number(document.getElementById('years').value);
+
+  document.getElementById('dailyVal').textContent = fmtWon(daily);
+  document.getElementById('monthVal').textContent = `한 달(30일) 저축액 ${fmtWon(daily * 30)}`;
+  document.getElementById('rateVal').textContent = rate.toFixed(1) + '%';
+  document.getElementById('yearsVal').textContent = years + '년';
+
+  rows = calc(daily, rate, years);
+  const last = rows[rows.length - 1];
+  const interest = last.interest;
+
+  document.getElementById('pVal').textContent = fmtWon(last.principal);
+  document.getElementById('pSub').textContent = `약 ${fmtMan(last.principal)} · 매달 ${fmtWon(daily * 30)} × ${years * 12}개월`;
+  document.getElementById('cVal').textContent = fmtWon(last.compound);
+  document.getElementById('cSub').textContent = `약 ${fmtMan(last.compound)} · 연 ${rate.toFixed(1)}%, 매달 이자 계산`;
+  document.getElementById('iVal').textContent = fmtWon(interest);
+  document.getElementById('iSub').textContent = last.principal > 0
+    ? `원금의 ${((interest / last.principal) * 100).toFixed(1)}%`
+    : '';
+
+  maxY = niceMax(last.compound);
+  hideTip();
+  draw();
+}
+
+document.getElementById('daily').addEventListener('input', render);
+document.getElementById('rate').addEventListener('input', render);
+document.getElementById('years').addEventListener('input', render);
+
+render();
+</script>
+</body>
+</html>
